@@ -1,0 +1,111 @@
+# Déploiement conteneurisé de l'application.
+#   docker compose up -d --build      -> http://127.0.0.1:8000/health
+# Le fichier .env (racine, gitignoré) fournit GEMINI_API_KEY, OLLAMA_HOST,
+# DATABASE_URL et les POSTGRES_* du service db.
+name: assistant-soc
+
+services:
+  # PostgreSQL + pgvector : tickets, CVE, runbooks et triages persistés.
+  # Aucun port publié : la base n'est joignable que par le réseau compose.
+  db:
+    image: pgvector/pgvector:pg17
+    container_name: assistant-soc-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?definir POSTGRES_DB dans .env}
+      POSTGRES_USER: ${POSTGRES_USER:?definir POSTGRES_USER dans .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?definir POSTGRES_PASSWORD dans .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # Uniquement sur la boucle locale : l'API hors Docker (dev sur le Mac)
+    # l'atteint sur 127.0.0.1:5432, le réseau local n'y a pas accès.
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    # 4 Go de RAM partagés avec Ollama : réglages volontairement modestes.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - max_connections=20
+      - -c
+      - work_mem=8MB
+      - -c
+      - maintenance_work_mem=64MB
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    image: assistant-soc-api:local
+    container_name: assistant-soc-api
+    restart: unless-stopped
+    env_file:
+      - .env
+    # Pas de port publié : l'API n'est joignable que par le réseau compose,
+    # via le service `web` (nginx) qui sert aussi l'interface React.
+    # Un Ollama installé sur l'hôte de la VM reste joignable ici (le service
+    # `ollama` ci-dessous est, lui, joint par son nom sur le réseau compose).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      db:
+        condition: service_healthy
+      ollama:
+        condition: service_started
+    healthcheck:
+      test:
+        - CMD
+        - /app/api/.venv/bin/python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  # Interface React (build Vite) servie par nginx, qui relaie l'API.
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: assistant-soc-web:local
+    container_name: assistant-soc-web
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8000}:80"
+    depends_on:
+      api:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # Modèle local : aucun appel ne sort de la VM. Le modèle n'est pas dans
+  # l'image : il vit dans le volume `ollama-models` et Terraform le télécharge
+  # (`docker compose exec ollama ollama pull`, cf. terraform/main.tf).
+  ollama:
+    image: ollama/ollama:latest
+    container_name: assistant-soc-ollama
+    restart: unless-stopped
+    volumes:
+      - ollama-models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+volumes:
+  ollama-models:
+  pgdata:

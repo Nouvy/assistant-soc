@@ -19,6 +19,9 @@ build/
 # --- Logs locaux (serveur de dev) ---
 .logs/
 
+# --- Vagrant : état local, contient la clé privée SSH de la VM ---
+.vagrant/
+
 # --- Node / frontend ---
 node_modules/
 .vite/

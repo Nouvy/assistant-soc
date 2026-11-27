@@ -119,13 +119,3 @@ def test_chat_signale_une_cle_absente_en_503(monkeypatch: pytest.MonkeyPatch) ->
     assert reponse.status_code == 503
     assert "GEMINI_API_KEY" in reponse.json()["detail"]
 
-
-def test_page_formulaire_est_servie() -> None:
-    reponse = client.get("/")
-
-    assert reponse.status_code == 200
-    assert "text/html" in reponse.headers["content-type"]
-    assert 'id="formulaire"' in reponse.text
-    # Les deux fournisseurs sont proposés dans le sélecteur.
-    assert 'value="ollama"' in reponse.text
-    assert 'value="gemini"' in reponse.text

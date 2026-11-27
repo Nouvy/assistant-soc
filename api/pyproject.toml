@@ -3,10 +3,14 @@ name = "assistant-soc-api"
 version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
+    "alembic>=1.20.1",
     "fastapi>=0.159.1",
     "google-genai>=2.32.0",
     "httpx>=0.28.1",
+    "pgvector>=0.5.1",
+    "psycopg[binary]>=3.3.9",
     "python-dotenv>=1.2.4",
+    "sqlalchemy>=2.1.9",
     "uvicorn[standard]>=0.54.0",
 ]
 
@@ -16,6 +20,7 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-# Les tests marqués `integration` font un appel réseau réel : exclus par défaut,
-# on les demande avec `uv run pytest -m integration -v`.
-addopts = "-m 'not integration'"
+# Les tests marqués `integration` font un appel réseau réel et ceux marqués `db`
+# exigent un PostgreSQL pgvector : exclus par défaut, on les demande avec
+# `uv run pytest -m integration -v` et `TEST_DATABASE_URL=... uv run pytest -m db -v`.
+addopts = "-m 'not integration and not db'"

@@ -1,0 +1,19 @@
+# Contexte de build Docker : uniquement le code et les données.
+.git
+.github
+.gitignore
+.vagrant
+.venv
+**/.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.logs
+.env
+.env.*
+terraform
+frontend
+docs-public
+.idea
+.vscode
+.DS_Store

@@ -1,0 +1,362 @@
+[
+  {
+    "id": "TKT-0001",
+    "timestamp": "2026-10-31T22:05:22Z",
+    "source": "Tenable Nessus",
+    "category": "Mise à jour manquante",
+    "host": "SRV-FILE01",
+    "event": "KB manquante depuis 98 jours sur SRV-FILE01 (Microsoft Exchange 2019)",
+    "missing_cve": [
+      "CVE-NOUVY-2026-0032",
+      "CVE-NOUVY-2025-0043",
+      "CVE-NOUVY-2024-0055"
+    ],
+    "product": "Microsoft Exchange 2019"
+  },
+  {
+    "id": "TKT-0002",
+    "timestamp": "2026-10-11T02:00:29Z",
+    "source": "Darktrace",
+    "category": "PowerShell suspect",
+    "host": "SRV-PRINT01",
+    "user": "g.rousseau",
+    "event": "PowerShell lancé avec commande encodée base64 détecté sur SRV-PRINT01",
+    "process_tree": [
+      "cmd.exe",
+      "powershell.exe"
+    ],
+    "iocs": {
+      "payload_b64": "cG93ZXJzaGVsbCAtQy...",
+      "command_line": "powershell.exe -nop -w hidden -enc <base64>"
+    }
+  },
+  {
+    "id": "TKT-0003",
+    "timestamp": "2026-10-01T01:53:49Z",
+    "source": "Microsoft Sentinel",
+    "category": "Service AD modifié",
+    "host": "SRV-DC01",
+    "user": "l.diallo",
+    "event": "Modification sensible AD: AdminCount flag changé par l.diallo",
+    "attribute_changed": "AdminCount flag"
+  },
+  {
+    "id": "TKT-0004",
+    "timestamp": "2026-10-04T00:05:22Z",
+    "source": "Trellix EDR",
+    "category": "Faux positif (fichier office)",
+    "host": "WKS-MKT02",
+    "user": "k.simon",
+    "event": "Document Office avec OLE légitime signalé",
+    "whitelisted_by_dsi": true
+  },
+  {
+    "id": "TKT-0005",
+    "timestamp": "2026-10-21T14:58:17Z",
+    "source": "Wazuh",
+    "category": "Brute force RDP",
+    "host": "lin-ci-01",
+    "user": "g.rousseau",
+    "event": "1112 tentatives RDP échouées en moins de 30 minutes sur lin-ci-01",
+    "source_ip": "167.99.123.4",
+    "port": 3389,
+    "failed_attempts": 1112
+  },
+  {
+    "id": "TKT-0006",
+    "timestamp": "2026-10-04T05:34:25Z",
+    "source": "Qualys",
+    "category": "Mise à jour manquante",
+    "host": "SRV-WSUS01",
+    "event": "KB manquante depuis 108 jours sur SRV-WSUS01 (SQL Server 2019)",
+    "missing_cve": [
+      "CVE-NOUVY-2024-0001",
+      "CVE-NOUVY-2026-0034"
+    ],
+    "product": "SQL Server 2019"
+  },
+  {
+    "id": "TKT-0007",
+    "timestamp": "2026-10-10T09:13:27Z",
+    "source": "Darktrace",
+    "category": "PowerShell suspect",
+    "host": "WKS-RH01",
+    "user": "o.fontaine",
+    "event": "PowerShell lancé avec commande encodée base64 détecté sur WKS-RH01",
+    "process_tree": [
+      "explorer.exe",
+      "powershell.exe"
+    ],
+    "iocs": {
+      "payload_b64": "cG93ZXJzaGVsbCAtbm9wIC13IGhpZGRlbg==",
+      "command_line": "powershell.exe -nop -w hidden -enc <base64>"
+    }
+  },
+  {
+    "id": "TKT-0008",
+    "timestamp": "2026-10-11T19:14:40Z",
+    "source": "ManageEngine ADAudit",
+    "category": "Service AD modifié",
+    "host": "SRV-DC01",
+    "user": "o.fontaine",
+    "event": "Modification sensible AD: AdminCount flag changé par o.fontaine",
+    "attribute_changed": "AdminCount flag"
+  },
+  {
+    "id": "TKT-0009",
+    "timestamp": "2026-10-07T15:20:11Z",
+    "source": "Microsoft Defender XDR",
+    "category": "Faux positif (fichier office)",
+    "host": "WKS-COMPTA01",
+    "user": "o.fontaine",
+    "event": "Signature Microsoft légitime en whitelist pending",
+    "whitelisted_by_dsi": true
+  },
+  {
+    "id": "TKT-0010",
+    "timestamp": "2026-10-06T21:49:35Z",
+    "source": "Splunk ES",
+    "category": "Faux positif (fichier office)",
+    "host": "SRV-WEB01",
+    "user": "g.rousseau",
+    "event": "Appel sortant vers Teams flaggé comme C2",
+    "whitelisted_by_dsi": true
+  },
+  {
+    "id": "TKT-0011",
+    "timestamp": "2026-10-16T19:54:49Z",
+    "source": "Elastic SIEM",
+    "category": "Brute force RDP",
+    "host": "SRV-FILE01",
+    "user": "admin",
+    "event": "551 tentatives RDP échouées en moins de 30 minutes sur SRV-FILE01",
+    "source_ip": "91.189.189.42",
+    "port": 3389,
+    "failed_attempts": 551
+  },
+  {
+    "id": "TKT-0012",
+    "timestamp": "2026-10-18T15:03:40Z",
+    "source": "Splunk ES",
+    "category": "Faux positif (fichier office)",
+    "host": "WKS-RH01",
+    "user": "svc_sql",
+    "event": "Document Office avec OLE légitime signalé",
+    "whitelisted_by_dsi": true
+  },
+  {
+    "id": "TKT-0013",
+    "timestamp": "2026-10-14T15:01:24Z",
+    "source": "SentinelOne",
+    "category": "Brute force RDP",
+    "host": "WKS-DIR01",
+    "user": "admin",
+    "event": "608 tentatives RDP échouées en moins de 30 minutes sur WKS-DIR01",
+    "source_ip": "162.158.78.5",
+    "port": 3389,
+    "failed_attempts": 608
+  },
+  {
+    "id": "TKT-0014",
+    "timestamp": "2026-10-28T21:49:47Z",
+    "source": "Splunk ES",
+    "category": "Brute force RDP",
+    "host": "SRV-DC01",
+    "user": "o.fontaine",
+    "event": "1209 tentatives RDP échouées en moins de 30 minutes sur SRV-DC01",
+    "source_ip": "198.51.100.17",
+    "port": 3389,
+    "failed_attempts": 1209
+  },
+  {
+    "id": "TKT-0015",
+    "timestamp": "2026-10-08T02:21:01Z",
+    "source": "Darktrace",
+    "category": "PowerShell suspect",
+    "host": "SRV-FILE02",
+    "user": "r.thomas",
+    "event": "PowerShell lancé avec commande encodée base64 détecté sur SRV-FILE02",
+    "process_tree": [
+      "winword.exe",
+      "cmd.exe",
+      "powershell.exe",
+      "rundll32.exe"
+    ],
+    "iocs": {
+      "payload_b64": "cG93ZXJzaGVsbCAtZW5jIEpBQnB...",
+      "command_line": "powershell.exe -nop -w hidden -enc <base64>"
+    }
+  },
+  {
+    "id": "TKT-0016",
+    "timestamp": "2026-10-17T20:07:33Z",
+    "source": "Trellix EDR",
+    "category": "Scan de port",
+    "host": "WKS-COMPTA01",
+    "event": "Scan de 49 ports détecté vers WKS-COMPTA01 en moins de 2 minutes",
+    "source_ip": "91.189.189.42",
+    "scanned_ports": 49
+  },
+  {
+    "id": "TKT-0017",
+    "timestamp": "2026-10-06T15:22:33Z",
+    "source": "Trellix EDR",
+    "category": "C2 beaconing",
+    "host": "SRV-WSUS01",
+    "event": "Communications régulières (toutes les 41s) détectées depuis SRV-WSUS01 vers IP externe",
+    "destination_ip": "92.63.197.8",
+    "destination_port": 8080,
+    "beacon_interval_s": 41
+  },
+  {
+    "id": "TKT-0018",
+    "timestamp": "2026-10-31T21:21:16Z",
+    "source": "Palo Alto Cortex XDR",
+    "category": "Faux positif (fichier office)",
+    "host": "WKS-COMM05",
+    "user": "r.thomas",
+    "event": "Signature Microsoft légitime en whitelist pending",
+    "whitelisted_by_dsi": true
+  },
+  {
+    "id": "TKT-0019",
+    "timestamp": "2026-10-17T20:46:39Z",
+    "source": "Tenable Nessus",
+    "category": "Mise à jour manquante",
+    "host": "lin-ci-01",
+    "event": "KB manquante depuis 33 jours sur lin-ci-01 (Debian 12)",
+    "missing_cve": [
+      "CVE-NOUVY-2024-0009",
+      "CVE-NOUVY-2025-0067"
+    ],
+    "product": "Debian 12"
+  },
+  {
+    "id": "TKT-0020",
+    "timestamp": "2026-10-08T09:54:45Z",
+    "source": "Wazuh",
+    "category": "Faux positif (fichier office)",
+    "host": "WKS-COMM05",
+    "user": "f.laurent",
+    "event": "RMM TeamViewer utilisé par le support IT",
+    "whitelisted_by_dsi": true
+  },
+  {
+    "id": "TKT-0021",
+    "timestamp": "2026-10-07T14:06:08Z",
+    "source": "CrowdStrike Falcon",
+    "category": "Faux positif (fichier office)",
+    "host": "WKS-COMM05",
+    "user": "o.fontaine",
+    "event": "Appel sortant vers Teams flaggé comme C2",
+    "whitelisted_by_dsi": true
+  },
+  {
+    "id": "TKT-0022",
+    "timestamp": "2026-10-18T19:09:17Z",
+    "source": "Elastic SIEM",
+    "category": "C2 beaconing",
+    "host": "SRV-SQL01",
+    "event": "Communications régulières (toutes les 579s) détectées depuis SRV-SQL01 vers IP externe",
+    "destination_ip": "198.51.100.17",
+    "destination_port": 443,
+    "beacon_interval_s": 579
+  },
+  {
+    "id": "TKT-0023",
+    "timestamp": "2026-10-14T04:02:19Z",
+    "source": "SentinelOne",
+    "category": "PowerShell suspect",
+    "host": "WKS-COMPTA02",
+    "user": "s.lopez",
+    "event": "PowerShell lancé avec commande encodée base64 détecté sur WKS-COMPTA02",
+    "process_tree": [
+      "explorer.exe",
+      "powershell.exe"
+    ],
+    "iocs": {
+      "payload_b64": "cG93ZXJzaGVsbCAtZW5jIEpBQnB...",
+      "command_line": "powershell.exe -nop -w hidden -enc <base64>"
+    }
+  },
+  {
+    "id": "TKT-0024",
+    "timestamp": "2026-10-10T18:46:36Z",
+    "source": "WSUS",
+    "category": "Mise à jour manquante",
+    "host": "WKS-MKT02",
+    "event": "KB manquante depuis 48 jours sur WKS-MKT02 (SQL Server 2019)",
+    "missing_cve": [
+      "CVE-NOUVY-2026-0018",
+      "CVE-NOUVY-2024-0061",
+      "CVE-NOUVY-2024-0016"
+    ],
+    "product": "SQL Server 2019"
+  },
+  {
+    "id": "TKT-0025",
+    "timestamp": "2026-10-10T22:18:44Z",
+    "source": "Palo Alto Cortex XDR",
+    "category": "Brute force RDP",
+    "host": "SRV-FILE01",
+    "user": "admin",
+    "event": "524 tentatives RDP échouées en moins de 30 minutes sur SRV-FILE01",
+    "source_ip": "92.63.197.8",
+    "port": 3389,
+    "failed_attempts": 524
+  },
+  {
+    "id": "TKT-0026",
+    "timestamp": "2026-10-16T17:50:31Z",
+    "source": "Splunk ES",
+    "category": "Service AD modifié",
+    "host": "SRV-DC02",
+    "user": "svc_ad",
+    "event": "Modification sensible AD: msDS-AllowedToDelegateTo changé par svc_ad",
+    "attribute_changed": "msDS-AllowedToDelegateTo"
+  },
+  {
+    "id": "TKT-0027",
+    "timestamp": "2026-10-19T20:17:40Z",
+    "source": "Microsoft Defender XDR",
+    "category": "Faux positif (fichier office)",
+    "host": "WKS-RH01",
+    "user": "administrator",
+    "event": "Mise à jour légitime Adobe Reader bloquée",
+    "whitelisted_by_dsi": true
+  },
+  {
+    "id": "TKT-0028",
+    "timestamp": "2026-10-15T11:03:39Z",
+    "source": "Darktrace",
+    "category": "Faux positif (fichier office)",
+    "host": "SRV-DC01",
+    "user": "n.bernard",
+    "event": "Appel sortant vers Teams flaggé comme C2",
+    "whitelisted_by_dsi": true
+  },
+  {
+    "id": "TKT-0029",
+    "timestamp": "2026-10-19T07:45:09Z",
+    "source": "Proofpoint",
+    "category": "Phishing cliqué",
+    "host": "SRV-DC01",
+    "user": "r.thomas",
+    "event": "Utilisateur r.thomas a cliqué sur un lien malveillant depuis SRV-DC01",
+    "url_clicked": "https://sharefile-document-view.com/login",
+    "sender": "no-reply@sharefile-document-view.com",
+    "credentials_submitted": false
+  },
+  {
+    "id": "TKT-0030",
+    "timestamp": "2026-10-31T22:33:29Z",
+    "source": "Splunk ES",
+    "category": "Brute force RDP",
+    "host": "WKS-COMPTA02",
+    "user": "admin",
+    "event": "1696 tentatives RDP échouées en moins de 30 minutes sur WKS-COMPTA02",
+    "source_ip": "45.137.21.9",
+    "port": 3389,
+    "failed_attempts": 1696
+  }
+]

@@ -1,13 +1,15 @@
 """Analyse en lot du jeu de tickets SOC via l'endpoint `/chat`.
 
-Un `POST /chat` par ticket de `data/tickets.json`, puis agrégation des sévérités
-renvoyées par le modèle. Le script ne parle jamais directement au modèle : il
-passe par l'API du projet, donc par `api/llm/` (cf. AGENTS.md).
+Un `POST /chat` par ticket, puis agrégation des sévérités renvoyées par le
+modèle. Le script ne parle jamais directement au modèle : il passe par l'API du
+projet, donc par `api/llm/` (cf. AGENTS.md).
 
-Deux usages :
+Les tickets viennent de PostgreSQL (table `tickets`, remplie par `ingest.py`) ;
+`--fichier` reste le secours hors base, en lisant `data/` directement :
 
     uv run python analyse_tickets.py --provider ollama
     uv run python analyse_tickets.py --provider gemini --limite 10 --concurrence 2
+    uv run python analyse_tickets.py --fichier tickets-30.json
 
 et, depuis le routeur `/triage`, la même fonction `analyser_tickets` avec un
 callback de progression pour la page de test.
@@ -33,11 +35,16 @@ from typing import Any
 import httpx
 
 from llm.clients import DEFAULT_PROVIDER
+from llm.prompts import SYSTEM_PROMPT_TRIAGE
 
 # api/analyse_tickets.py -> parents[0]=api, [1]=racine du dépôt.
 API_DIR = Path(__file__).resolve().parent
 RACINE = API_DIR.parent
-TICKETS_PATH = RACINE / "data" / "tickets.json"
+# Les jeux de tickets vivent tous dans `data/` : `tickets.json` (les 500),
+# `tickets-30.json` (extrait), et tout autre fichier qu'on y dépose.
+DOSSIER_DONNEES = RACINE / "data"
+FICHIER_DEFAUT = "tickets.json"
+TICKETS_PATH = DOSSIER_DONNEES / FICHIER_DEFAUT
 RAPPORTS_DIR = API_DIR / ".logs"
 
 # Le script interroge l'API qui tourne : l'adresse est configurable, jamais devinée.
@@ -87,11 +94,129 @@ def charger_tickets(chemin: Path = TICKETS_PATH) -> list[dict[str, Any]]:
     return donnees
 
 
+def chemin_tickets(
+    fichier: str | Path | None = None, dossier: Path | None = None
+) -> Path:
+    """Résout un fichier de tickets dans `data/`, jamais ailleurs.
+
+    Accepte « tickets-30.json » (relatif à `data/`) comme « data/tickets-30.json »
+    (relatif à la racine). Tout chemin qui sort de `data/` est refusé : le dépôt
+    contient aussi des choses qui ne sont pas des tickets (`.env` à la racine).
+    """
+    dossier = Path(dossier or DOSSIER_DONNEES).resolve()
+    nom = FICHIER_DEFAUT if fichier is None else str(fichier).strip()
+    brut = Path(nom)
+    if brut.is_absolute():
+        candidat = brut.resolve()
+    elif len(brut.parts) > 1:
+        candidat = (RACINE / brut).resolve()
+    else:
+        candidat = (dossier / brut).resolve()
+
+    if not candidat.is_relative_to(dossier):
+        raise ValueError(f"{nom} n'est pas un fichier de {dossier.name}/")
+    if candidat.suffix != ".json":
+        raise ValueError(f"{nom} n'est pas un fichier JSON")
+    if not candidat.is_file():
+        raise FileNotFoundError(f"fichier de tickets introuvable : {nom}")
+    return candidat
+
+
+def lister_fichiers_tickets(dossier: Path | None = None) -> list[dict[str, Any]]:
+    """Les fichiers de `data/` qui contiennent bien une liste de tickets.
+
+    Les autres JSON du dossier (futurs `cve.json`, fichiers de travail) sont
+    ignorés plutôt que proposés à l'analyse.
+    """
+    dossier = Path(dossier or DOSSIER_DONNEES)
+    trouves: list[dict[str, Any]] = []
+    for chemin in sorted(dossier.glob("*.json")):
+        try:
+            tickets = charger_tickets(chemin)
+        except (ValueError, OSError):
+            continue
+        trouves.append({"nom": chemin.name, "tickets": len(tickets)})
+    return trouves
+
+
 def message_ticket(ticket: dict[str, Any]) -> str:
     """Message envoyé à `/chat` : le ticket tel quel, en JSON lisible."""
     return "Analyse ce ticket SOC.\n\n" + json.dumps(
         ticket, ensure_ascii=False, indent=2
     )
+
+
+# --- Lecture de la réponse structurée -----------------------------------------
+
+_MOTIF_OBJET = re.compile(r"\{.*\}", re.DOTALL)
+_MAX_REPONSE = 8000
+
+
+def _liste(charge: dict[str, Any], *cles: str) -> tuple[str, ...]:
+    """Liste de chaînes depuis une clé JSON (chaîne seule acceptée)."""
+    for cle in cles:
+        valeur = charge.get(cle)
+        if isinstance(valeur, str) and valeur.strip():
+            return (valeur.strip(),)
+        if isinstance(valeur, list):
+            entrees = tuple(str(entree).strip() for entree in valeur if str(entree).strip())
+            if entrees:
+                return entrees
+    return ()
+
+
+def _confiance(valeur: Any) -> float | None:
+    try:
+        nombre = float(valeur)
+    except (TypeError, ValueError):
+        return None
+    return min(max(nombre, 0.0), 1.0)
+
+
+def analyser_reponse(reponse: str) -> dict[str, Any]:
+    """Extrait sévérité, explication, actions et axes d'amélioration.
+
+    Le prompt de triage demande un JSON ; un modèle peut néanmoins répondre en
+    texte libre ou ajouter une clôture markdown. Dans ce cas on retombe sur la
+    lecture historique de la sévérité et le texte brut comme explication, plutôt
+    que d'inventer des champs.
+    """
+    texte = (reponse or "").strip()
+    charge: dict[str, Any] = {}
+
+    bloc = texte
+    if "```" in texte:
+        morceaux = [partie for partie in texte.split("```") if "{" in partie]
+        if morceaux:
+            bloc = morceaux[0].removeprefix("json").strip()
+
+    trouve = _MOTIF_OBJET.search(bloc)
+    if trouve:
+        try:
+            lu = json.loads(trouve.group(0))
+        except ValueError:
+            lu = None
+        if isinstance(lu, dict):
+            charge = lu
+
+    brute = str(charge.get("severite") or charge.get("severity") or "").strip()
+    canal = EQUIVALENCES.get(_normaliser(brute)) if brute else None
+
+    return {
+        "severite": canal or severite(texte),
+        "explication": (
+            str(
+                charge.get("explication")
+                or charge.get("explanation")
+                or charge.get("analyse")
+                or ""
+            ).strip()
+            or texte[:2000]
+        ),
+        "actions": _liste(charge, "actions", "action"),
+        "ameliorations": _liste(charge, "ameliorations", "axes_amelioration", "recommandations"),
+        "confiance": _confiance(charge.get("confiance", charge.get("confidence"))),
+    }
 
 
 # --- Lecture de la sévérité ---------------------------------------------------
@@ -130,6 +255,12 @@ class Analyse:
     tokens_in: int
     tokens_out: int
     erreur: str | None = None
+    explication: str = ""
+    actions: tuple[str, ...] = ()
+    ameliorations: tuple[str, ...] = ()
+    confiance: float | None = None
+    duree_ms: int = 0
+    reponse: str = ""
 
 
 @dataclass
@@ -166,6 +297,13 @@ class Rapport:
                     "tokens_in": analyse.tokens_in,
                     "tokens_out": analyse.tokens_out,
                     "erreur": analyse.erreur,
+                    "explication": analyse.explication,
+                    "actions": list(analyse.actions),
+                    "ameliorations": list(analyse.ameliorations),
+                    "confiance": analyse.confiance,
+                    "duree_ms": analyse.duree_ms,
+                    "modele": analyse.model,
+                    "reponse": analyse.reponse,
                 }
                 for analyse in self.details
             ],
@@ -178,10 +316,17 @@ def _un_ticket(
     client: httpx.Client, base_url: str, provider: str, ticket: dict[str, Any]
 ) -> Analyse:
     identifiant = str(ticket.get("id"))
+    debut = time.perf_counter()
     try:
         reponse = client.post(
             f"{base_url}/chat",
-            json={"message": message_ticket(ticket), "provider": provider},
+            json={
+                "message": message_ticket(ticket),
+                "provider": provider,
+                # Format structuré demandé uniquement pour le triage : le chat libre
+                # garde le prompt système par défaut.
+                "system": SYSTEM_PROMPT_TRIAGE,
+            },
         )
     except httpx.HTTPError as exc:
         return Analyse(identifiant, INCERTAIN, "", 0, 0, f"transport : {exc}")
@@ -200,13 +345,22 @@ def _un_ticket(
             f"HTTP {reponse.status_code} : {detail}",
         )
 
+    duree_ms = int((time.perf_counter() - debut) * 1000)
     donnees = reponse.json()
+    texte = str(donnees.get("reply") or "")
+    lecture = analyser_reponse(texte)
     return Analyse(
         ticket_id=identifiant,
-        severite=severite(str(donnees.get("reply") or "")),
+        severite=lecture["severite"],
         model=str(donnees.get("model") or ""),
         tokens_in=int(donnees.get("tokens_in") or 0),
         tokens_out=int(donnees.get("tokens_out") or 0),
+        explication=lecture["explication"],
+        actions=lecture["actions"],
+        ameliorations=lecture["ameliorations"],
+        confiance=lecture["confiance"],
+        duree_ms=duree_ms,
+        reponse=texte[:_MAX_REPONSE],
     )
 
 
@@ -220,6 +374,7 @@ def analyser_tickets(
     *,
     provider: str = DEFAULT_PROVIDER,
     url: str | None = None,
+    fichier: str | Path | None = None,
     tickets: list[dict[str, Any]] | None = None,
     limite: int | None = None,
     concurrence: int = 1,
@@ -229,10 +384,11 @@ def analyser_tickets(
     """Un `POST /chat` par ticket, puis les comptes par sévérité.
 
     `progression(faits, total)` est appelée au départ puis après chaque ticket :
-    c'est ce qui alimente la page de test sans bloquer la requête.
+    c'est ce qui alimente la page de test sans bloquer la requête. `fichier`
+    choisit le jeu dans `data/` (défaut : `tickets.json`).
     """
     base = (url or base_url()).rstrip("/")
-    lots = charger_tickets() if tickets is None else tickets
+    lots = charger_tickets(chemin_tickets(fichier)) if tickets is None else tickets
     if limite is not None:
         lots = lots[:limite]
     total = len(lots)
@@ -319,13 +475,18 @@ def _resume(rapport: Rapport) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     analyseur = argparse.ArgumentParser(
-        description="Classe les tickets de data/tickets.json via POST /chat."
+        description="Classe les tickets de la base (ou d'un JSON avec --fichier) via POST /chat."
     )
     analyseur.add_argument(
         "--provider",
         choices=("ollama", "gemini"),
         default=DEFAULT_PROVIDER,
         help=f"modèle interrogé (défaut : {DEFAULT_PROVIDER})",
+    )
+    analyseur.add_argument(
+        "--fichier",
+        default=None,
+        help="lire un JSON de data/ au lieu de la base (secours hors PostgreSQL)",
     )
     analyseur.add_argument(
         "--limite",
@@ -353,13 +514,36 @@ def main(argv: list[str] | None = None) -> int:
     if arguments.concurrence < 1:
         analyseur.error("--concurrence doit être supérieur à 0")
 
+    tickets: list[dict[str, Any]] | None = None
+    if arguments.fichier is not None:
+        try:
+            chemin_tickets(arguments.fichier)
+        except (ValueError, FileNotFoundError) as exc:
+            analyseur.error(str(exc))
+    else:
+        # Par défaut : la base, déjà alimentée par `ingest.py`.
+        from sqlalchemy.exc import SQLAlchemyError
+
+        from repository import tickets as depot_tickets
+
+        try:
+            tickets = depot_tickets.lister(limite=limite)
+        except SQLAlchemyError as exc:
+            print(
+                f"base indisponible ({exc}) : relancer avec --fichier",
+                file=sys.stderr,
+            )
+            return 1
+
     def progression(faits: int, total: int) -> None:
         print(f"\r{faits}/{total} tickets", end="", file=sys.stderr, flush=True)
 
     rapport = analyser_tickets(
         provider=arguments.provider,
         url=arguments.url,
-        limite=limite,
+        fichier=arguments.fichier,
+        tickets=tickets,
+        limite=None if tickets is not None else limite,
         concurrence=arguments.concurrence,
         progression=progression,
     )

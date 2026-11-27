@@ -1,0 +1,8 @@
+# Copier en terraform.tfvars pour surcharger les valeurs par défaut.
+# Ce fichier est gitignoré (*.tfvars).
+#
+# Aucun secret ici : la clé Gemini est lue dans le `.env` de la racine du
+# dépôt (gitignoré). TF_VAR_gemini_api_key reste possible et prioritaire.
+
+vm_ip    = "192.168.194.20"
+app_port = 8000
